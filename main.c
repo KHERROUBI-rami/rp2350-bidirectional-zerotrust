@@ -11,7 +11,7 @@
 static const uint8_t SECRET_KEY[32] = "NHSAST_RP2350_ZERO_TRUST_KEY_26!";
 
 // =========================================================
-// 1. التنفيذ العتادي (Hardware-Accelerated HMAC-SHA256)
+// 1. Hardware-Accelerated HMAC-SHA256 Implementation
 // =========================================================
 static void hw_hmac_sha256(const uint8_t *key, size_t key_len,
                            const uint8_t *msg, size_t msg_len,
@@ -41,7 +41,7 @@ static void hw_hmac_sha256(const uint8_t *key, size_t key_len,
 }
 
 // =========================================================
-// 2. التنفيذ البرمجي القياسي للمقارنة (Pure Software SHA-256)
+// 2. Pure Software SHA-256 Implementation (Benchmark Baseline)
 // =========================================================
 #define ROTR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
 
@@ -127,7 +127,7 @@ static void sw_hmac_sha256(const uint8_t *key, size_t key_len,
 }
 
 // =========================================================
-// 3. مقارنة ثابتة الزمن وتحليل التوقيع للأوامر الواردة
+// 3. Constant-Time Comparison and Incoming Command Verification
 // =========================================================
 static bool ct_memcmp(const uint8_t *a, const uint8_t *b, size_t len) {
     uint8_t diff = 0;
@@ -153,14 +153,14 @@ static uint32_t last_cmd_seq = 0;
 static char current_mode[16] = "NORMAL";
 
 static void handle_incoming_command(char *line, uint32_t *telemetry_seq) {
-    // الصيغة المتوقعة: CMD_SEQ:<n>|NONCE:<hex>|CMD:<cmd>|HMAC:<64 hex>
+    // Expected format: CMD_SEQ:<n>|NONCE:<hex>|CMD:<cmd>|HMAC:<64 hex>
     char *mac_sep = strstr(line, "|HMAC:");
     if (!mac_sep) {
         printf("CMD_REJECTED|REASON:MISSING_HMAC\n");
         return;
     }
 
-    *mac_sep = '\0'; // فصل الحمولة عن التوقيع
+    *mac_sep = '\0'; // Separate payload from signature
     const char *payload = line;
     const char *recv_hex = mac_sep + 6;
 
@@ -178,7 +178,7 @@ static void handle_incoming_command(char *line, uint32_t *telemetry_seq) {
         return;
     }
 
-    // استخراج CMD_SEQ
+    // Extract CMD_SEQ
     uint32_t cmd_seq = 0;
     if (sscanf(payload, "CMD_SEQ:%lu|", (unsigned long *)&cmd_seq) != 1) {
         printf("CMD_REJECTED|REASON:BAD_SEQ_FORMAT\n");
@@ -193,7 +193,7 @@ static void handle_incoming_command(char *line, uint32_t *telemetry_seq) {
 
     last_cmd_seq = cmd_seq;
 
-    // استخراج قيمة CMD:
+    // Extract CMD value
     const char *cmd_tag = strstr(payload, "|CMD:");
     const char *cmd_val = cmd_tag ? (cmd_tag + 5) : "UNKNOWN";
 
@@ -223,7 +223,7 @@ int main() {
     uint64_t last_telemetry_us = 0;
 
     while (true) {
-        // قراءة أي بايتات قادمة من المضيف عبر USB دون تعطيل الحلقة
+        // Read incoming bytes from the host over USB without blocking the loop
         int ch = getchar_timeout_us(0);
         while (ch != PICO_ERROR_TIMEOUT) {
             if (ch == '\n' || ch == '\r') {
@@ -240,7 +240,7 @@ int main() {
             ch = getchar_timeout_us(0);
         }
 
-        // إرسال حزمة القياس كل ثانية واحدة (1,000,000 ميكروثانية)
+        // Send telemetry packet every 1 second (1,000,000 microseconds)
         uint64_t now_us = time_us_64();
         if (now_us - last_telemetry_us >= 1000000ULL) {
             last_telemetry_us = now_us;
