@@ -5,6 +5,9 @@
 #include "pico/rand.h"
 #include "pico/sha256.h"
 
+/* Prototype key for v2.0.0 testing; do NOT burn a test key into OTP.
+ * In production on RP2350, provision a real key into protected OTP
+ * and read it exclusively inside ARM TrustZone-M Secure World. */
 static const uint8_t SECRET_KEY[32] = "NHSAST_RP2350_ZERO_TRUST_KEY_26!";
 
 // =========================================================
@@ -149,7 +152,7 @@ static int hex_to_bytes(const char *hex, uint8_t *out, size_t out_len) {
 static uint32_t last_cmd_seq = 0;
 static char current_mode[16] = "NORMAL";
 
-static void handle_incoming_command(char *line) {
+static void handle_incoming_command(char *line, uint32_t *telemetry_seq) {
     // الصيغة المتوقعة: CMD_SEQ:<n>|NONCE:<hex>|CMD:<cmd>|HMAC:<64 hex>
     char *mac_sep = strstr(line, "|HMAC:");
     if (!mac_sep) {
@@ -196,6 +199,10 @@ static void handle_incoming_command(char *line) {
 
     if (strncmp(cmd_val, "SET_MODE=", 9) == 0) {
         snprintf(current_mode, sizeof(current_mode), "%.15s", cmd_val + 9);
+    } else if (strcmp(cmd_val, "SYNC_SEQ") == 0) {
+        if (telemetry_seq != NULL) {
+            *telemetry_seq = 0;
+        }
     }
 
     printf("CMD_EXEC|SEQ:%lu|CMD:%s|MODE:%s\n",
@@ -223,7 +230,7 @@ int main() {
                 if (cmd_idx > 0) {
                     cmd_buf[cmd_idx] = '\0';
                     if (strncmp(cmd_buf, "CMD_SEQ:", 8) == 0) {
-                        handle_incoming_command(cmd_buf);
+                        handle_incoming_command(cmd_buf, &seq);
                     }
                     cmd_idx = 0;
                 }

@@ -23,6 +23,17 @@ def sign_command(seq_num: int, cmd_text: str) -> str:
     return f"{payload}|HMAC:{mac_hex}\n"
 
 
+def send_sync_seq(ser, current_cmd_seq: int) -> int:
+    global last_seq
+    next_cmd_seq = current_cmd_seq + 1
+    wire = sign_command(next_cmd_seq, "SYNC_SEQ")
+    print(f"\n>>> [REBOOT SYNC CMD #{next_cmd_seq}] Sending: {wire.strip()}")
+    ser.write(wire.encode("utf-8"))
+    ser.flush()
+    last_seq = 0
+    return next_cmd_seq
+
+
 def parse_packet(raw_line: str):
     line = raw_line.strip()
     if "|HMAC:" not in line:
@@ -91,6 +102,11 @@ def main():
             packet_counter += 1
             ok, status_msg = verify_packet(line)
             print(f"[{'OK' if ok else 'ALERT'}] {status_msg}")
+
+            if not ok and "REPLAY ATTACK" in status_msg and line.startswith("SEQ:1|"):
+                cmd_seq = send_sync_seq(ser, cmd_seq)
+                ok, status_msg = verify_packet(line)
+                print(f"[{'OK' if ok else 'ALERT'} AFTER SYNC] {status_msg}")
 
             if ok:
                 last_valid_packet = line

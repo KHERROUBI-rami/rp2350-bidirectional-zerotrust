@@ -60,7 +60,6 @@ Bare-metal embedded security firmware on **Raspberry Pi Pico 2 W (RP2350)** and 
 
 This project uses `HMAC-SHA256` to guarantee **integrity** and **authenticity** over serial telemetry and commands (payload fields remain readable rather than encrypted; encryption or TLS can be layered separately when confidentiality is required). Never commit production secret keys to public repositories.
 
-
 ## Production Hardening & Reboot Handling (v2 Roadmap)
 
 - **Key Provisioning (`OTP` & `ARM TrustZone-M`):** Move the hardcoded prototype key into protected RP2350 One-Time Programmable (`OTP`) memory isolated inside the Secure World to prevent extraction via flash dumps.
