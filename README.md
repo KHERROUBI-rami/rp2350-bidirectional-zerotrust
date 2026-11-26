@@ -59,3 +59,10 @@ Bare-metal embedded security firmware on **Raspberry Pi Pico 2 W (RP2350)** and 
 ## Security Note
 
 This project uses `HMAC-SHA256` to guarantee **integrity** and **authenticity** over serial telemetry and commands (payload fields remain readable rather than encrypted; encryption or TLS can be layered separately when confidentiality is required). Never commit production secret keys to public repositories.
+
+
+## Production Hardening & Reboot Handling (v2 Roadmap)
+
+- **Key Provisioning (`OTP` & `ARM TrustZone-M`):** Move the hardcoded prototype key into protected RP2350 One-Time Programmable (`OTP`) memory isolated inside the Secure World to prevent extraction via flash dumps.
+- **Confidentiality (`AEAD`):** Pair `HMAC-SHA256` integrity/authenticity with authenticated encryption (`AES-GCM` or `ChaCha20-Poly1305`) when payload confidentiality is required.
+- **Reboot Counter Sync (`Challenge-Response Handshake`):** Resetting the RP2350 resets volatile `RAM` counters (`SEQ` / `CMD_SEQ`), which can trigger `REPLAY` rejections on the host. Use a startup `HELLO / CHALLENGE` session handshake or non-volatile monotonic counters (`OTP` / wear-leveled flash) across reboots.
