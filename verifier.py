@@ -44,9 +44,9 @@ def parse_packet(raw_line: str):
     if len(tokens) < 6:
         raise ValueError("Incomplete telemetry fields")
 
-    # الحمولة الموقّعة: SEQ|NONCE|TEMP|MODE
+    # Signed payload: SEQ|NONCE|TEMP|MODE
     payload = "|".join(tokens[:4])
-    meta_info = "|".join(tokens[4:])  # HW_US و SW_US
+    meta_info = "|".join(tokens[4:])  # HW_US and SW_US
 
     seq_val = int(tokens[0].split(":", 1)[1])
     return payload, meta_info, seq_val, recv_hmac.lower()
@@ -111,7 +111,7 @@ def main():
             if ok:
                 last_valid_packet = line
 
-            # كل 5 حزم: إرسال أمر موقع، ثم تجربة حقن أمر معدل وإعادة أمر
+            # Every 5 packets: send a signed command, then test modified command injection and command replay
             if packet_counter % 5 == 0:
                 cmd_seq += 1
                 legit_wire = sign_command(cmd_seq, "SET_MODE=SAFE")
@@ -119,12 +119,12 @@ def main():
                 print(f"\n>>> [SIGNED CMD #{cmd_seq}] Sending: {legit_wire.strip()}")
                 ser.write(legit_wire.encode("utf-8"))
 
-                # محاولة حقن أمر معدل باستخدام نفس التوقيع القديم (أو تغيير نص الأمر)
+                # Attempt modified command injection using the previous signature (or altering the command text)
                 injected_wire = legit_wire.replace("CMD:SET_MODE=SAFE", "CMD:SET_MODE=UNLOCK_ALL")
                 print(f">>> [ATTACK: MODIFIED CMD INJECTION] Sending: {injected_wire.strip()}")
                 ser.write(injected_wire.encode("utf-8"))
 
-                # محاولة إعادة نفس الأمر الصحيح السابق
+                # Attempt to replay the previous valid signed command
                 print(f">>> [ATTACK: CMD REPLAY] Re-sending previous signed command...")
                 ser.write(last_signed_cmd_wire.encode("utf-8"))
                 print()
